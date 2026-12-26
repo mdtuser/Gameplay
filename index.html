@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GAME HUB</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+ --bg:#f2f5ff;
+ --ink:#1b1f3b;
+ --muted:#6b7399;
+ --white:#ffffff;
+ --g-main:linear-gradient(135deg,#00c6ff,#0072ff);
+ --g-trend:linear-gradient(135deg,#ff7e5f,#feb47b);
+ --g-hot:linear-gradient(135deg,#8e2de2,#4a00e0);
+ --g-new:linear-gradient(135deg,#11998e,#38ef7d);
+ --g-fav:linear-gradient(135deg,#ff416c,#ff4b2b);
+ --g-profile:linear-gradient(135deg,#fc5c7d,#6a82fb);
+ --g-wallet:linear-gradient(135deg,#f12711,#f5af19);
+ --g-chart:linear-gradient(180deg,#00c6ff,#7b2ff7);
+}
+body{background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;min-height:100vh;padding-bottom:96px;font-size:15px}
+button{font-family:inherit;border:0;cursor:pointer}
+input,select,textarea{font-family:inherit}
+.hidden{display:none !important}
+.view{display:none}
+.view.show{display:block}
+.ic{width:20px;height:20px;flex-shrink:0}
+
+/* HEADER */
+header{position:sticky;top:0;z-index:10;height:52px;background:var(--g-main);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,114,255,.3)}
+.logo{font-size:15px;font-weight:900;color:#fff;letter-spacing:3px;line-height:1;display:flex;align-items:center}
+.logo b{background:#fff;color:#0072ff;padding:3px 7px;border-radius:7px;margin-left:6px;letter-spacing:2px;font-size:11px}
+
+/* SEARCH */
+.search{margin:16px 16px 6px;position:relative}
+.search .ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#0072ff;width:20px;height:20px}
+.search input{width:100%;padding:15px 18px 15px 48px;border-radius:30px;border:0;background:#fff;color:var(--ink);font-size:15px;outline:none;box-shadow:0 10px 24px rgba(0,114,255,.14)}
+.search input:focus{box-shadow:0 0 0 3px #7fd8ff,0 10px 24px rgba(0,114,255,.18)}
+
+/* ROW SETS */
+.set{margin-top:14px}
+.strip{height:6px;margin:0 16px 10px;border-radius:6px;background:var(--c1,#0072ff)}
+.row{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.row.trend{--c1:#ff7e5f;--c2:#feb47b}
+.row.hot{--c1:#8e2de2;--c2:#4a00e0}
+.row.fresh{--c1:#11998e;--c2:#38ef7d}
+.empty{color:var(--muted);padding:40px 18px;text-align:center;font-size:14px;background:#fff;margin:16px;border-radius:18px}
+.loading{padding:40px;text-align:center;color:#0072ff;font-weight:bold}
+
+/* GAME CARD */
+.game-card{flex:0 0 210px;min-width:0;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 10px 24px rgba(27,31,59,.10);cursor:pointer;scroll-snap-align:start;transition:transform .15s}
+.game-card:active{transform:scale(.96)}
+.game-card .thumb{position:relative;background:linear-gradient(135deg,#dfe7ff,#f5e9ff)}
+.game-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain}
+.game-info{padding:10px 11px 12px}
+.game-info h4{font-size:14px;line-height:1.35;word-break:break-word;color:var(--ink)}
+.viewers{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:20px;color:#fff;font-size:11px;font-weight:bold;background:linear-gradient(135deg,var(--c1,#0072ff),var(--c2,#00c6ff))}
+.viewers .ic{width:13px;height:13px}
+.games-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:16px}
+.games-grid .game-card{flex:none}
+@media(min-width:650px){
+ .game-card{flex-basis:250px}
+ .game-info h4{font-size:15px}
+ .games-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(min-width:1000px){
+ .game-card{flex-basis:290px}
+ .set,.games-grid{max-width:1250px;margin-left:auto;margin-right:auto}
+ .games-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+
+/* BOTTOM NAV: Home, Favorites, Profile */
+nav{position:fixed;bottom:0;left:0;right:0;height:78px;background:#fff;box-shadow:0 -8px 24px rgba(27,31,59,.12);display:flex;justify-content:space-around;align-items:center;z-index:20;padding:0 12px 6px}
+.nav-btn{flex:1;max-width:150px;height:56px;border-radius:18px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:bold}
+.nav-btn.active{color:#fff;background:var(--nav-grad,var(--g-main));box-shadow:0 8px 18px rgba(0,114,255,.3)}
+.nav-btn[data-view="fav"].active{--nav-grad:var(--g-fav)}
+.nav-btn[data-view="profile"].active{--nav-grad:var(--g-profile)}
+
+/* FAVORITES HEADER */
+.page-head{padding:22px 18px;color:#fff;background:var(--g-fav);border-radius:0 0 26px 26px;margin-bottom:6px}
+.page-head h2{font-size:22px}
+.page-head p{font-size:13px;opacity:.9;margin-top:4px}
+
+/* PROFILE */
+.profile-hero{margin:16px;padding:22px;border-radius:24px;background:var(--g-profile);color:#fff;display:flex;align-items:center;gap:16px;box-shadow:0 14px 30px rgba(106,130,251,.35)}
+.avatar{width:68px;height:68px;border-radius:50%;background:#fff;color:#6a82fb;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.avatar .ic{width:34px;height:34px}
+.p-name{font-size:19px;font-weight:bold}
+.p-sub{font-size:12px;opacity:.9;margin-top:4px}
+.role-toggle{display:flex;background:#fff;border-radius:30px;padding:5px;margin:0 16px 16px;box-shadow:0 8px 20px rgba(27,31,59,.08)}
+.role-toggle button{flex:1;padding:12px;border-radius:26px;background:transparent;color:var(--muted);font-weight:bold;display:flex;align-items:center;justify-content:center;gap:8px}
+.role-toggle button.active{background:var(--g-main);color:#fff}
+.role-toggle button[data-role="developer"].active{background:var(--g-wallet)}
+.menu{margin:0 16px;display:grid;gap:12px}
+.menu-item{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:18px;background:#fff;color:var(--ink);font-size:15px;font-weight:bold;text-align:left;box-shadow:0 8px 20px rgba(27,31,59,.07)}
+.menu-item .circle{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--g,var(--g-main));flex-shrink:0}
+.menu-item .circle .ic{width:22px;height:22px}
+.menu-item .chev{margin-left:auto;color:var(--muted)}
+.menu-item .chev .ic{width:18px;height:18px}
+
+/* SUB PAGES */
+#v-sub .sub-head{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:12px;padding:16px 18px;color:#fff;background:linear-gradient(135deg,var(--c1,#0072ff),var(--c2,#00c6ff));box-shadow:0 6px 18px rgba(27,31,59,.15)}
+.sub-head h2{font-size:19px}
+.back-chip{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.22);color:#fff;display:flex;align-items:center;justify-content:center}
+.back-chip .ic{width:22px;height:22px}
+.sub-body{padding:16px 16px 30px}
+.card{background:#fff;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 10px 24px rgba(27,31,59,.08)}
+.card h3{font-size:16px;margin-bottom:8px;color:var(--ink)}
+.card .accent{height:5px;border-radius:5px;background:linear-gradient(90deg,var(--c1,#0072ff),var(--c2,#00c6ff));margin:-18px -18px 14px}
+label{display:block;font-size:13px;font-weight:bold;color:#4b5582;margin:14px 0 7px}
+input,select,textarea{width:100%;background:#f5f7ff;border:2px solid #e3e8ff;border-radius:14px;padding:13px;color:var(--ink);font-size:15px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#7b8cff;background:#fff}
+textarea{min-height:110px;resize:vertical;font-family:monospace;font-size:12px}
+.btn{width:100%;padding:15px;border-radius:16px;background:linear-gradient(135deg,var(--c1,#0072ff),var(--c2,#00c6ff));color:#fff;font-weight:bold;font-size:15px;margin-top:16px;box-shadow:0 10px 20px rgba(0,114,255,.22)}
+.btn.sm{width:auto;padding:10px 16px;font-size:13px;margin-top:0;border-radius:12px}
+.btn.ghost{background:#eef2ff;color:#3b4a9a;box-shadow:none}
+.btn:disabled{opacity:.5}
+.msg{margin-top:12px;font-size:13px;line-height:1.6;min-height:18px;font-weight:bold}
+.ok{color:#11998e}.err{color:#e0304e}
+.seg{display:flex;gap:8px;background:#eef2ff;padding:5px;border-radius:16px}
+.seg button{flex:1;padding:11px;border-radius:12px;background:transparent;color:var(--muted);font-weight:bold}
+.seg button.active{background:linear-gradient(135deg,var(--c1,#0072ff),var(--c2,#00c6ff));color:#fff}
+.tabs{display:flex;gap:8px;margin-bottom:6px}
+.tabs button{flex:1;padding:11px;border-radius:14px;background:#eef2ff;color:var(--muted);font-weight:bold}
+.tabs button.active{background:var(--g-main);color:#fff}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.stat{border-radius:18px;padding:14px;color:#fff;min-height:88px;box-shadow:0 10px 20px rgba(27,31,59,.12)}
+.stat:nth-child(1){background:var(--g-main)}
+.stat:nth-child(2){background:var(--g-new)}
+.stat:nth-child(3){background:var(--g-hot)}
+.stat:nth-child(4){background:var(--g-trend)}
+.stat small{font-size:12px;opacity:.92}
+.stat b{display:block;font-size:19px;margin-top:6px;word-break:break-word}
+.progress{height:12px;background:#e9edff;border-radius:12px;overflow:hidden;margin-top:8px}
+.progress i{display:block;height:100%;border-radius:12px;background:var(--g-new)}
+.prog-label{display:flex;justify-content:space-between;font-size:13px;font-weight:bold;margin-top:14px;color:#4b5582}
+.chart{display:flex;align-items:flex-end;gap:6px;height:170px;padding-top:8px;overflow-x:auto}
+.chart .col{flex:1;min-width:24px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.chart .bar{width:100%;background:var(--g-chart);border-radius:8px 8px 3px 3px;min-height:3px}
+.chart .val{font-size:10px;font-weight:bold;color:#4b5582;margin-bottom:4px}
+.chart .lbl{font-size:10px;color:var(--muted);margin-top:5px;white-space:nowrap}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eef1ff}
+.item:last-child{border-bottom:0}
+.item img{width:58px;height:46px;object-fit:cover;border-radius:12px;background:#e9edff;flex-shrink:0}
+.item .t{flex:1;min-width:0;font-size:14px;font-weight:bold;word-break:break-word}
+.item .t small{display:block;color:var(--muted);font-size:12px;font-weight:normal;margin-top:3px}
+.item .v{font-weight:bold;font-size:13px;color:#0072ff;white-space:nowrap;text-align:right}
+.item .v small{display:block;color:#11998e;font-size:12px}
+.pill{display:inline-block;font-size:11px;font-weight:bold;padding:5px 11px;border-radius:20px;color:#fff;background:#0072ff;white-space:nowrap}
+.pill.pending{background:#f5a623}
+.pill.paid{background:#11998e}
+.pill.rejected{background:#e0304e}
+.share-row{display:flex;gap:8px;margin-top:10px;align-items:center}
+.share-row input{font-size:12px;flex:1;padding:11px}
+.hint{font-size:12px;color:var(--muted);line-height:1.6;margin-top:8px}
+.info-box{margin-top:10px;padding:12px 14px;border-radius:14px;background:#fff6e8;color:#8a5a00;font-size:13px;font-weight:bold;line-height:1.5}
+.ic-circle{width:44px;height:44px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:var(--g-main)}
+.ic-circle .ic{width:22px;height:22px}
+.cell-actions{display:flex;flex-direction:column;gap:6px}
+
+/* DETAILS PAGE: image top, actions middle, description bottom */
+.details{display:none;position:fixed;inset:0;background:linear-gradient(160deg,#6a11cb,#2575fc);z-index:30;flex-direction:column;height:100vh;height:100dvh;overflow-y:auto}
+.details.show{display:flex}
+.d-top{position:relative;flex:0 0 40vh;min-height:220px;background:linear-gradient(135deg,#6a11cb,#2575fc);display:flex;align-items:center;justify-content:center}
+.d-top img{width:100%;height:100%;object-fit:contain;display:block}
+.d-top::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(106,17,203,.1),rgba(37,117,252,.55))}
+.back-pill{position:absolute;top:14px;left:14px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:30px;background:#fff;color:#4a00e0;font-weight:bold;font-size:14px;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.back-pill .ic{width:18px;height:18px}
+.d-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 20px;color:#fff}
+.play-main{display:inline-flex;align-items:center;gap:10px;padding:17px 60px;border-radius:50px;background:#fff;color:#4a00e0;font-size:18px;font-weight:bold;letter-spacing:1px;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+.play-main .ic{width:22px;height:22px;fill:#4a00e0}
+.d-actions{display:flex;gap:12px}
+.act{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:30px;background:rgba(255,255,255,.2);color:#fff;font-weight:bold;font-size:14px;border:1px solid rgba(255,255,255,.4)}
+.act.on{background:#ff416c;border-color:#ff416c}
+.act .ic{width:18px;height:18px}
+.d-players{font-size:13px;font-weight:bold;opacity:.95;display:flex;align-items:center;gap:6px}
+.d-players .ic{width:16px;height:16px}
+.d-sheet{background:#fff;border-radius:30px 30px 0 0;padding:24px 22px 40px;color:var(--ink);min-height:40vh}
+.d-sheet h2{font-size:22px;line-height:1.3;word-break:break-word}
+.d-meta{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.d-meta span{font-size:12px;font-weight:bold;padding:6px 12px;border-radius:20px;color:#fff}
+.d-cat{background:var(--g-new)}
+.d-owner{background:var(--g-trend)}
+.d-sheet p{color:#4b5582;font-size:15px;line-height:1.75;white-space:pre-line}
+@media(min-width:1000px){ .details{max-width:900px;margin:auto;left:0;right:0} }
+
+/* PLAYER: only the game and one back button */
+.player{display:none;position:fixed;inset:0;background:var(--g-main);z-index:1000;height:100vh;height:100dvh}
+.player.show{display:block}
+#gameFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#gameStatus{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font-weight:bold;font-size:15px;background:var(--g-main);z-index:1;pointer-events:none}
+.spinner{width:44px;height:44px;border-radius:50%;border:5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.player-back{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:30px;background:#fff;color:#0072ff;font-weight:bold;font-size:14px;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.player-back .ic{width:18px;height:18px}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">GAME<b>HUB</b></div>
+</header>
+
+<!-- HOME -->
+<div class="view show" id="v-home">
+ <div class="search">
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+  <input id="search" type="search" placeholder="Search games">
+ </div>
+ <div id="rows"><div class="loading">Loading games...</div></div>
+</div>
+
+<!-- FAVORITES -->
+<div class="view" id="v-fav">
+ <div class="page-head"><h2>Favorites</h2><p>Games you liked</p></div>
+ <div class="games-grid" id="favGrid"></div>
+</div>
+
+<!-- PROFILE -->
+<div class="view" id="v-profile">
+ <div class="profile-hero">
+  <div class="avatar" id="avIcon"></div>
+  <div>
+   <div class="p-name" id="avName">Guest</div>
+   <div class="p-sub" id="avSub">Player</div>
+  </div>
+ </div>
+ <div class="role-toggle" id="roleToggle">
+  <button data-role="player" onclick="setRole('player')">Player</button>
+  <button data-role="developer" onclick="setRole('developer')">Developer</button>
+ </div>
+ <div class="menu" id="profileMenu"></div>
+</div>
+
+<!-- SUB PAGES -->
+<div class="view" id="v-sub">
+ <div class="sub-head">
+  <button class="back-chip" onclick="setView('profile')" id="subBack"></button>
+  <h2 id="subTitle"></h2>
+ </div>
+ <div class="sub-body" id="subBody"></div>
+</div>
+
+<nav>
+ <button class="nav-btn active" data-view="home" onclick="setView('home')" id="navHome"></button>
+ <button class="nav-btn" data-view="fav" onclick="setView('fav')" id="navFav"></button>
+ <button class="nav-btn" data-view="profile" onclick="setView('profile')" id="navProfile"></button>
+</nav>
+
+<!-- GAME DETAILS -->
+<div class="details" id="details">
+ <div class="d-top">
+  <img id="dImg" alt="">
+  <button class="back-pill" onclick="closeDetails()" id="dBack"></button>
+ </div>
+ <div class="d-mid">
+  <button class="play-main" onclick="playCurrent()" id="dPlay"></button>
+  <div class="d-actions">
+   <button class="act" id="dLike" onclick="toggleLike()"></button>
+   <button class="act" onclick="shareGame()" id="dShare"></button>
+  </div>
+  <div class="d-players" id="dPlayers"></div>
+ </div>
+ <div class="d-sheet">
+  <h2 id="dName"></h2>
+  <div class="d-meta"><span class="d-cat" id="dCat"></span><span class="d-owner" id="dOwner"></span></div>
+  <p id="dDesc"></p>
+ </div>
+</div>
+
+<!-- PLAYER -->
+<div class="player" id="player">
+ <button class="player-back" onclick="exitGame()" id="playerBack"></button>
+ <iframe id="gameFrame" title="Game"
+  sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"
+  allow="fullscreen; gamepad; autoplay"
+  allowfullscreen></iframe>
+ <div id="gameStatus"><div class="spinner"></div><span>Loading game...</span></div>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const firebaseConfig = {
+ apiKey: "AIzaSyCpUcDLPcqYkAqPl0jYPp71WnYDV81eQqo",
+ authDomain: "game-uploader-71516.firebaseapp.com",
+ databaseURL: "https://game-uploader-71516-default-rtdb.firebaseio.com",
+ projectId: "game-uploader-71516",
+ storageBucket: "game-uploader-71516.firebasestorage.app",
+ messagingSenderId: "705166735751",
+ appId: "1:705166735751:web:a8a626b07a3d08aa2d3b22"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const TREND_ROWS = 2;      // lines 1-2: Trending (admin-set)
+const HOT_ROWS = 2;        // lines 3-4: Most played (auto, by admin threshold)
+const HOT_CAPACITY = 10;   // lines 3-4: 5 games per line
+const DESC_MAX = 300;      // max description characters
+const MAX_FILE = 20 * 1024 * 1024; // 20 MB max upload
+const FRESH_CHUNK = 8;     // lines 5+: New uploads, unlimited lines
+
+/* ================= ICONS ================= */
+const ICONS = {
+ home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ heart:'<path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
+ back:'<path d="M15 18l-6-6 6-6"/>',
+ chev:'<path d="M9 18l6-6-6-6"/>',
+ play:'<path d="M8 5v14l11-7z"/>',
+ share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+ eye:'<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+ users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7"/><path d="M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+ chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ support:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M5.6 18.4l3.5-3.5M14.9 9.1l3.5-3.5"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+ upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+ games:'<rect x="2" y="7" width="20" height="11" rx="4"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+ wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ check:'<path d="M20 6L9 17l-5-5"/>',
+ star:'<path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z"/>',
+ fire:'<path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-2 4-2 5-1-1-2-3-2-5-2 2-5 5-5 10 0 4 3 7 6 7z"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
+};
+function icon(name){
+ return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
+}
+function setIcon(elm, name){ elm.innerHTML = icon(name); }
+
+/* ================= HELPERS ================= */
+function segBind(id, onPick){
+ const box = document.getElementById(id);
+ box.querySelectorAll('button').forEach(b => {
+  b.onclick = ()=>{
+   box.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+   onPick(b.dataset.k);
+  };
+ });
+}
+const $ = id => document.getElementById(id);
+const store = {
+ get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+ set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+function el(tag, cls, text){
+ const e = document.createElement(tag);
+ if(cls) e.className = cls;
+ if(text !== undefined) e.textContent = text;
+ return e;
+}
+function pad(n){ return String(n).padStart(2, '0'); }
+function dateKey(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function lastDates(n){
+ const out = [];
+ for(let i = n - 1; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate() - i); out.push(dateKey(d)); }
+ return out;
+}
+function round2(n){ return Math.round(n * 100) / 100; }
+function money(n){ return '$' + (Number(n) || 0).toFixed(2); }
+function bdt(n){ return 'BDT ' + Math.round(Number(n) || 0); }
+function isMobile(s){ return /^01[3-9]\d{8}$/.test(s); }
+
+/* ================= ADMIN SETTINGS (no defaults) ================= */
+let settings = {};
+function sNum(k){
+ const v = settings[k];
+ if(v === undefined || v === null || v === '') return null;
+ const n = Number(v);
+ return Number.isFinite(n) ? n : null;
+}
+function sStr(k){ const v = settings[k]; return v ? String(v) : null; }
+
+/* ================= STATE ================= */
+let games = [];
+let withdrawals = [];
+let viewLogs = {};
+let currentId = null;
+let loadTimer = null;
+let liveFn = null;
+let pendingId = null;
+let pushed = false;
+let session = store.get('gh_session', null);
+let role = store.get('gh_role', 'player');
+let currentUser = null;
+let userRef = null;
+
+/* ================= BUSINESS RULES ================= */
+function ownedGames(){ return session ? games.filter(g => g.owner === session) : []; }
+function sumPlays(list){ return list.reduce((s, g) => s + (Number(g.playCount) || 0), 0); }
+function viewsOn(id, dates){
+ const logs = viewLogs[id] || {};
+ return dates.reduce((s, d) => s + (Number(logs[d]) || 0), 0);
+}
+function earningsOf(views){
+ const cpm = sNum('cpm');
+ return cpm === null ? 0 : round2(views / 1000 * cpm);
+}
+function myWithdrawn(){
+ return round2(withdrawals.filter(w => w.user === session && w.status !== 'rejected')
+  .reduce((s, w) => s + (Number(w.usd) || 0), 0));
+}
+function availableBalance(){
+ return round2(earningsOf(sumPlays(ownedGames())) - myWithdrawn());
+}
+function monetizationReady(){
+ return sNum('minGames') !== null && sNum('minViewers') !== null && sNum('cpm') !== null;
+}
+function gameLink(id){
+ const base = sStr('siteUrl') || (location.protocol.indexOf('http') === 0 ? location.origin : '');
+ return base + '/game/' + encodeURIComponent(id);
+}
+function copyText(text){
+ if(navigator.clipboard && navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(()=> alert('Link copied')).catch(()=> prompt('Copy this link', text));
+ }else{
+  prompt('Copy this link', text);
+ }
+}
+function compressImage(file){
+ return new Promise((resolve, reject)=>{
+  if(!file.type.startsWith('image/')) return reject(new Error('Please choose an image file.'));
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = ()=>{
+   const s = Math.min(1, 480 / Math.max(img.width, img.height));
+   const c = document.createElement('canvas');
+   c.width = Math.round(img.width * s);
+   c.height = Math.round(img.height * s);
+   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+   URL.revokeObjectURL(url);
+   let q = 0.8, out = c.toDataURL('image/jpeg', q);
+   while(out.length > 250000 && q > 0.3){ q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+   resolve(out);
+  };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('Image could not be loaded.')); };
+  img.src = url;
+ });
+}
+function readFileText(file){
+ return new Promise((resolve, reject)=>{
+  const r = new FileReader();
+  r.onload = ()=> resolve(r.result);
+  r.onerror = ()=> reject(new Error('File could not be read.'));
+  r.readAsText(file);
+ });
+}
+async function hashPass(p, mobile){
+ const s = mobile + '|' + p + '|gamehub';
+ if(window.crypto && crypto.subtle){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+ }
+ let h = 5381;
+ for(const c of s) h = ((h << 5) + h) + c.charCodeAt(0);
+ return 'x' + (h >>> 0).toString(16);
+}
+
+/* ================= DATA LISTENERS ================= */
+db.ref('gamehub/games').on('value', snap => {
+ games = [];
+ snap.forEach(child => {
+  const g = child.val();
+  if(g && g.status === 'published' && typeof g.htmlCode === 'string' && g.htmlCode.length > 0){
+   games.push({ id: child.key, ...g });
+  }
+ });
+ games.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+ if(pendingId){
+  const id = pendingId; pendingId = null;
+  if(games.find(g => g.id === id)) openDetails(id, true);
+ }
+ renderHome();
+ renderFavorites();
+ if($('details').classList.contains('show') && currentId) updateDetailActions();
+ if(liveFn) liveFn();
+}, ()=>{
+ $('rows').innerHTML = '<div class="empty">Could not connect to the database. Check Firebase rules.</div>';
+});
+
+db.ref('gamehub/settings').on('value', snap => {
+ settings = snap.val() || {};
+ if(liveFn) liveFn();
+ renderProfileAvatarOnly();
+});
+
+db.ref('gamehub/withdrawals').on('value', snap => {
+ withdrawals = [];
+ snap.forEach(child => withdrawals.push({ id: child.key, ...child.val() }));
+ if(liveFn) liveFn();
+});
+
+function attachUser(mobile){
+ if(userRef) userRef.off();
+ userRef = db.ref('gamehub/users/' + mobile);
+ userRef.on('value', snap => {
+  const v = snap.val();
+  currentUser = v ? { ...v, mobile } : null;
+  if($('v-profile').classList.contains('show')) renderProfile();
+  if(liveFn) liveFn();
+ });
+}
+if(session) attachUser(session);
+
+/* ================= CARDS & HOME ROWS ================= */
+function createCard(g){
+ const card = el('div', 'game-card');
+ card.onclick = ()=> openDetails(g.id);
+
+ const thumb = el('div', 'thumb');
+ const img = el('img');
+ img.src = g.thumbnail || '';
+ img.alt = g.name || 'Game';
+ img.loading = 'lazy';
+ img.onerror = ()=>{ img.style.display = 'none'; };
+ thumb.append(img);
+
+ const info = el('div', 'game-info');
+ const title = el('h4', '', g.name || 'Untitled game');
+ const viewers = el('span', 'viewers');
+ viewers.innerHTML = icon('eye') + '<span>' + (Number(g.playCount) || 0) + '</span>';
+ info.append(title, viewers);
+ card.append(thumb, info);
+ return card;
+}
+
+function makeRow(list, cls){
+ const row = el('div', 'row ' + cls);
+ list.forEach(g => row.append(createCard(g)));
+ if(list.length > 1){
+  list.forEach(g => row.append(createCard(g)));   // second copy makes the loop seamless
+  row.dataset.loop = '1';
+  const pause = ()=>{
+   const st = row._st || (row._st = { pos: row.scrollLeft, paused: false, resumeAt: 0 });
+   st.paused = true;
+   st.resumeAt = Date.now() + 3000;
+   st.pos = row.scrollLeft;
+  };
+  row.addEventListener('pointerdown', pause);
+  row.addEventListener('wheel', pause, { passive: true });
+  row.addEventListener('touchstart', pause, { passive: true });
+ }
+ return row;
+}
+
+function appendSet(container, cls, list, rowCount){
+ if(!list.length) return;
+ const set = el('div', 'set');
+ set.style.setProperty('--c1', '');
+ const rowsArr = rowCount
+  ? Array.from({ length: rowCount }, () => [])
+  : null;
+ if(rowsArr){
+  list.forEach((g, i) => rowsArr[i % rowCount].push(g));
+  rowsArr.filter(r => r.length).forEach(r => {
+   const wrap = el('div', 'set');
+   const row = makeRow(r, cls);
+   wrap.append(el('div', 'strip'), row);
+   wrap.querySelector('.strip').style.background = cls === 'trend' ? 'var(--g-trend)' : cls === 'hot' ? 'var(--g-hot)' : 'var(--g-new)';
+   container.append(wrap);
+  });
+ }else{
+  for(let i = 0; i < list.length; i += FRESH_CHUNK){
+   const wrap = el('div', 'set');
+   const strip = el('div', 'strip');
+   strip.style.background = 'var(--g-new)';
+   wrap.append(strip, makeRow(list.slice(i, i + FRESH_CHUNK), cls));
+   container.append(wrap);
+  }
+ }
+}
+
+function renderHome(){
+ const box = $('rows');
+ box.replaceChildren();
+ const q = $('search').value.trim().toLowerCase();
+
+ if(q){
+  const words = q.split(/\s+/).filter(Boolean);
+  const found = games.map(g => {
+   const hay = ((g.name || '') + ' ' + (g.description || '') + ' ' + (g.category || '')).toLowerCase();
+   return { g, score: words.filter(w => hay.includes(w)).length };
+  }).filter(x => x.score > 0)
+   .sort((a, b) => b.score - a.score || (Number(b.g.playCount) || 0) - (Number(a.g.playCount) || 0))
+   .map(x => x.g);
+  if(!found.length){ box.append(el('div', 'empty', 'No games found.')); return; }
+  const wrap = el('div', 'set');
+  wrap.append(makeRow(found, 'fresh'));
+  box.append(wrap);
+  return;
+ }
+
+ const trending = games
+  .filter(g => g.trending === true)
+  .sort((a, b) => (Number(a.trendOrder) || 0) - (Number(b.trendOrder) || 0));
+ const trendIds = new Set(trending.map(g => g.id));
+
+ const hotMin = sNum('hotPlays');
+ const hotAll = hotMin === null ? [] : games
+  .filter(g => !trendIds.has(g.id) && (Number(g.playCount) || 0) >= hotMin)
+  .sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0));
+ const hot = hotAll.slice(0, HOT_CAPACITY);
+ const hotIds = new Set(hot.map(g => g.id));
+
+ const fresh = games.filter(g => !trendIds.has(g.id) && !hotIds.has(g.id));
+
+ if(!trending.length && !hot.length && !fresh.length){
+  box.append(el('div', 'empty', 'No games yet.'));
+  return;
+ }
+
+ appendSet(box, 'trend', trending, TREND_ROWS);
+ appendSet(box, 'hot', hot, HOT_ROWS);
+ appendSet(box, 'fresh', fresh, 0);
+}
+$('search').addEventListener('input', renderHome);
+
+/* ================= NAVIGATION ================= */
+function setView(name){
+ liveFn = null;
+ ['home', 'fav', 'profile', 'sub'].forEach(v => $('v-' + v).classList.toggle('show', v === name));
+ const navName = name === 'sub' ? 'profile' : name;
+ document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === navName));
+ if(name === 'home') renderHome();
+ if(name === 'fav') renderFavorites();
+ if(name === 'profile') renderProfile();
+ window.scrollTo(0, 0);
+}
+
+function openSub(title, theme, build){
+ setView('sub');
+ const v = $('v-sub');
+ v.style.setProperty('--c1', theme[0]);
+ v.style.setProperty('--c2', theme[1]);
+ $('subTitle').textContent = title;
+ const body = $('subBody');
+ body.replaceChildren();
+ const live = build(body);
+ liveFn = typeof live === 'function' ? live : null;
+}
+
+function setStaticIcons(){
+ setIcon($('navHome'), 'home');
+ setIcon($('navFav'), 'heart');
+ setIcon($('navProfile'), 'user');
+ setIcon($('subBack'), 'back');
+ setIcon($('dBack'), 'back');
+ setIcon($('playerBack'), 'back');
+ setIcon($('dPlay'), 'play');
+ setIcon($('dShare'), 'share');
+ $('navHome').insertAdjacentText('beforeend', 'Game');
+ $('navFav').insertAdjacentText('beforeend', 'Favorites');
+ $('navProfile').insertAdjacentText('beforeend', 'Profile');
+ $('dBack').insertAdjacentText('beforeend', ' Back');
+ $('playerBack').insertAdjacentText('beforeend', ' Back');
+ $('dPlay').insertAdjacentText('beforeend', ' PLAY');
+ $('dShare').insertAdjacentText('beforeend', ' Share');
+ $('dPlayers').innerHTML = icon('users') + '<span id="dPlayersN">0</span><span>players</span>';
+}
+setStaticIcons();
+
+/* ================= FAVORITES & HISTORY ================= */
+function likedIds(){ return store.get('gh_likes', []); }
+
+function renderFavorites(){
+ const box = $('favGrid');
+ box.replaceChildren();
+ const liked = likedIds();
+ const list = games.filter(g => liked.includes(g.id));
+ if(!list.length){ box.append(el('div', 'empty', 'You have not liked any game yet.')); return; }
+ list.forEach(g => box.append(createCard(g)));
+}
+
+function addHistory(id){
+ const h = store.get('gh_history', []).filter(x => x.id !== id);
+ h.unshift({ id, t: Date.now() });
+ store.set('gh_history', h.slice(0, 100));
+}
+
+function buildHistory(body){
+ const card = el('div', 'card');
+ body.append(card);
+ const render = ()=>{
+  card.replaceChildren();
+  const items = store.get('gh_history', []).map(h => games.find(g => g.id === h.id)).filter(Boolean);
+  if(!items.length){ card.append(el('div', 'empty', 'No games played yet.')); return; }
+  items.forEach(g => {
+   const it = el('div', 'item');
+   const img = el('img'); img.src = g.thumbnail || '';
+   const t = el('div', 't', g.name || 'Game');
+   const v = el('div', 'v', (Number(g.playCount) || 0) + ' views');
+   it.append(img, t, v);
+   it.onclick = ()=> openDetails(g.id);
+   card.append(it);
+  });
+ };
+ render();
+ return render;
+}
+
+/* ================= GAME DETAILS ================= */
+function openDetails(id, fromUrl){
+ const g = games.find(x => x.id === id);
+ if(!g) return;
+ currentId = id;
+ $('dImg').src = g.thumbnail || '';
+ $('dName').textContent = g.name || 'Game';
+ $('dCat').textContent = g.category || 'Game';
+ $('dOwner').textContent = g.ownerName ? 'By ' + g.ownerName : 'By GAME HUB';
+ $('dDesc').textContent = g.description || 'Enjoy this game!';
+ updateDetailActions();
+ $('details').classList.add('show');
+ document.body.style.overflow = 'hidden';
+ window.scrollTo(0, 0);
+ if(!fromUrl){
+  try{ history.pushState({ game: id }, '', '/game/' + encodeURIComponent(id)); pushed = true; }catch(e){}
+ }
+}
+
+function updateDetailActions(){
+ const g = games.find(x => x.id === currentId);
+ if(!g) return;
+ const liked = likedIds().includes(g.id);
+ const likeBtn = $('dLike');
+ likeBtn.className = 'act' + (liked ? ' on' : '');
+ likeBtn.innerHTML = icon('heart') + '<span>' + (Number(g.likes) || 0) + '</span>';
+ $('dPlayers').innerHTML = icon('users') + '<span>' + (Number(g.playCount) || 0) + ' players</span>';
+ if(liked) likeBtn.querySelector('svg').setAttribute('fill', 'currentColor');
+}
+
+function closeDetails(fromPop){
+ $('details').classList.remove('show');
+ if(!$('player').classList.contains('show')) document.body.style.overflow = '';
+ if(fromPop){ pushed = false; return; }
+ if(pushed){ pushed = false; try{ history.back(); }catch(e){} }
+}
+
+window.addEventListener('popstate', ()=>{
+ const m = location.pathname.match(/\/game\/([^\/]+)/);
+ const id = m ? decodeURIComponent(m[1]) : null;
+ if(id && games.find(g => g.id === id)) openDetails(id, true);
+ else closeDetails(true);
+});
+
+function toggleLike(){
+ if(!currentId) return;
+ const id = currentId;
+ const likes = likedIds();
+ const on = likes.includes(id);
+ db.ref('gamehub/games/' + id + '/likes')
+  .transaction(n => Math.max(0, (Number(n) || 0) + (on ? -1 : 1)))
+  .catch(()=>{});
+ store.set('gh_likes', on ? likes.filter(x => x !== id) : [...likes, id]);
+ updateDetailActions();
+ renderFavorites();
+}
+
+async function shareGame(){
+ if(!currentId) return;
+ const g = games.find(x => x.id === currentId);
+ const url = gameLink(currentId);
+ if(navigator.share){
+  try{ await navigator.share({ title: g ? g.name : 'GAME HUB', url }); }catch(e){}
+  return;
+ }
+ copyText(url);
+}
+
+/* ================= PLAYER ================= */
+function playCurrent(){ if(currentId) playGame(currentId); }
+
+function countView(id){
+ const today = dateKey(new Date());
+ viewLogs[id] = viewLogs[id] || {};
+ viewLogs[id][today] = (Number(viewLogs[id][today]) || 0) + 1;
+ db.ref('gamehub/views/' + id + '/' + today).transaction(n => (Number(n) || 0) + 1).catch(()=>{});
+ db.ref('gamehub/games/' + id + '/playCount').transaction(n => (Number(n) || 0) + 1).catch(()=>{});
+}
+
+function playGame(id){
+ const g = games.find(x => x.id === id);
+ if(!g) return;
+ const frame = $('gameFrame');
+ const status = $('gameStatus');
+ status.style.display = 'flex';
+ clearTimeout(loadTimer);
+ frame.onload = ()=>{ clearTimeout(loadTimer); status.style.display = 'none'; };
+ loadTimer = setTimeout(()=>{ status.style.display = 'none'; }, 4000);
+ frame.srcdoc = g.htmlCode;
+ $('player').classList.add('show');
+ document.body.style.overflow = 'hidden';
+ addHistory(id);
+ countView(id);
+}
+
+function exitGame(){
+ clearTimeout(loadTimer);
+ $('gameFrame').srcdoc = '';
+ $('player').classList.remove('show');
+ $('gameStatus').style.display = 'none';
+ if(!$('details').classList.contains('show')) document.body.style.overflow = '';
+}
+
+/* ================= PROFILE ================= */
+function renderProfileAvatarOnly(){ /* kept for future avatar updates */ }
+
+function setRole(r){
+ role = r;
+ store.set('gh_role', r);
+ renderProfile();
+}
+
+function menuItem(parent, iconName, text, grad, fn){
+ const b = el('button', 'menu-item');
+ b.style.setProperty('--g', grad);
+ const c = el('span', 'circle');
+ setIcon(c, iconName);
+ const chev = el('span', 'chev');
+ setIcon(chev, 'chev');
+ b.append(c, el('span', '', text), chev);
+ b.onclick = fn;
+ parent.append(b);
+}
+
+function renderProfile(){
+ setIcon($('avIcon'), 'user');
+ $('avName').textContent = currentUser ? currentUser.name : 'Guest';
+ $('avSub').textContent = role === 'developer'
+  ? (currentUser ? 'Developer • ' + currentUser.mobile : 'Developer account required')
+  : 'Player';
+ document.querySelectorAll('#roleToggle button').forEach(b => b.classList.toggle('active', b.dataset.role === role));
+
+ const box = $('profileMenu');
+ box.replaceChildren();
+
+ if(role === 'player'){
+  menuItem(box, 'settings', 'Settings', 'linear-gradient(135deg,#43cea2,#185a9d)', ()=> openSub('Settings', ['#43cea2','#185a9d'], buildSettings));
+  menuItem(box, 'clock', 'History', 'linear-gradient(135deg,#f7971e,#ffd200)', ()=> openSub('History', ['#f7971e','#e07a00'], buildHistory));
+  menuItem(box, 'heart', 'Favorites', 'var(--g-fav)', ()=> setView('fav'));
+  return;
+ }
+
+ if(!currentUser){ buildAuth(box); return; }
+
+ menuItem(box, 'upload', 'Upload Game', 'var(--g-main)', ()=> openSub('Upload Game', ['#0072ff','#00c6ff'], buildUpload));
+ menuItem(box, 'games', 'My Games', 'var(--g-new)', ()=> openSub('My Games', ['#11998e','#38ef7d'], buildMyGames));
+ menuItem(box, 'chart', 'Monetization', 'var(--g-hot)', ()=> openSub('Monetization', ['#8e2de2','#4a00e0'], buildMonetization));
+ menuItem(box, 'wallet', 'Balance', 'var(--g-wallet)', ()=> openSub('Balance', ['#f12711','#f5af19'], buildBalance));
+ menuItem(box, 'settings', 'Settings', 'linear-gradient(135deg,#43cea2,#185a9d)', ()=> openSub('Settings', ['#43cea2','#185a9d'], buildSettings));
+ menuItem(box, 'logout', 'Log Out', 'linear-gradient(135deg,#636363,#a2ab58)', doLogout);
+}
+
+/* ================= AUTH (Developer) ================= */
+function buildAuth(box){
+ const card = el('div', 'card');
+ card.innerHTML =
+  '<div class="tabs"><button id="tabLogin" class="active">Log In</button><button id="tabSignup">Create Account</button></div>' +
+  '<div id="fLogin"><label>Mobile number</label><input id="liMobile" inputmode="numeric" placeholder="01XXXXXXXXX">' +
+  '<label>Password</label><input id="liPass" type="password"><button class="btn" id="liBtn">Log In</button></div>' +
+  '<div id="fSignup" class="hidden"><label>Full name</label><input id="suName">' +
+  '<label>Mobile number</label><input id="suMobile" inputmode="numeric" placeholder="01XXXXXXXXX">' +
+  '<label>Password (at least 6 characters)</label><input id="suPass" type="password">' +
+  '<button class="btn" id="suBtn">Create Account</button></div>' +
+  '<div class="msg" id="authMsg"></div>';
+ box.append(card);
+
+ const showTab = signup=>{
+  $('fLogin').classList.toggle('hidden', signup);
+  $('fSignup').classList.toggle('hidden', !signup);
+  $('tabLogin').classList.toggle('active', !signup);
+  $('tabSignup').classList.toggle('active', signup);
+  $('authMsg').textContent = '';
+ };
+ $('tabLogin').onclick = ()=> showTab(false);
+ $('tabSignup').onclick = ()=> showTab(true);
+ $('liBtn').onclick = doLogin;
+ $('suBtn').onclick = doSignup;
+}
+
+function authMsg(text, ok){
+ const m = $('authMsg');
+ if(!m) return;
+ m.textContent = text;
+ m.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+async function doSignup(){
+ const name = $('suName').value.trim();
+ const mobile = $('suMobile').value.trim();
+ const pass = $('suPass').value;
+ if(!name) return authMsg('Please enter your name.');
+ if(!isMobile(mobile)) return authMsg('Enter a valid mobile number (01XXXXXXXXX).');
+ if(pass.length < 6) return authMsg('Password must be at least 6 characters.');
+ try{
+  const ref = db.ref('gamehub/users/' + mobile);
+  const snap = await ref.once('value');
+  if(snap.exists()) return authMsg('An account with this number already exists. Please log in.');
+  await ref.set({ name, pass: await hashPass(pass, mobile), createdAt: Date.now() });
+  session = mobile;
+  store.set('gh_session', mobile);
+  attachUser(mobile);
+ }catch(e){
+  authMsg('Could not create account: ' + e.message);
+ }
+}
+
+async function doLogin(){
+ const mobile = $('liMobile').value.trim();
+ const pass = $('liPass').value;
+ if(!isMobile(mobile)) return authMsg('Enter a valid mobile number.');
+ try{
+  const snap = await db.ref('gamehub/users/' + mobile).once('value');
+  const u = snap.val();
+  if(!u || u.pass !== await hashPass(pass, mobile)) return authMsg('Wrong mobile number or password.');
+  session = mobile;
+  store.set('gh_session', mobile);
+  attachUser(mobile);
+ }catch(e){
+  authMsg('Could not log in: ' + e.message);
+ }
+}
+
+function doLogout(){
+ session = null;
+ store.set('gh_session', null);
+ currentUser = null;
+ if(userRef){ userRef.off(); userRef = null; }
+ renderProfile();
+}
+
+/* ================= SETTINGS ================= */
+function buildSettings(body){
+ // Change password (developer only)
+ if(currentUser){
+  const pw = el('div', 'card');
+  pw.style.setProperty('--c1', '#43cea2');
+  pw.style.setProperty('--c2', '#185a9d');
+  pw.innerHTML =
+   '<div class="accent"></div><h3>Change Password</h3>' +
+   '<label>Current password</label><input id="pwOld" type="password">' +
+   '<label>New password (at least 6 characters)</label><input id="pwNew" type="password">' +
+   '<label>Confirm new password</label><input id="pwNew2" type="password">' +
+   '<button class="btn" id="pwBtn">Update Password</button><div class="msg" id="pwMsg"></div>';
+  body.append(pw);
+  pw.querySelector('#pwBtn').onclick = async ()=>{
+   const msg = (t, ok)=>{ const m = $('pwMsg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); };
+   const oldP = $('pwOld').value, newP = $('pwNew').value, newP2 = $('pwNew2').value;
+   if(newP.length < 6) return msg('New password must be at least 6 characters.');
+   if(newP !== newP2) return msg('New passwords do not match.');
+   try{
+    if(!currentUser || currentUser.pass !== await hashPass(oldP, currentUser.mobile)) return msg('Current password is wrong.');
+    await db.ref('gamehub/users/' + currentUser.mobile + '/pass').set(await hashPass(newP, currentUser.mobile));
+    $('pwOld').value = ''; $('pwNew').value = ''; $('pwNew2').value = '';
+    msg('Password updated.', true);
+   }catch(e){ msg('Could not update: ' + e.message); }
+  };
+ }
+
+ // Messages
+ const mc = el('div', 'card');
+ mc.style.setProperty('--c1', '#0072ff');
+ mc.style.setProperty('--c2', '#00c6ff');
+ mc.innerHTML =
+  '<div class="accent"></div><h3>Messages</h3>' +
+  '<p class="hint">Send a message to the GAME HUB team.</p>' +
+  '<label>Your message</label><textarea id="msgText" style="min-height:90px" placeholder="Write your message"></textarea>' +
+  '<button class="btn" id="msgBtn">Send Message</button><div class="msg" id="msgMsg"></div>';
+ body.append(mc);
+ mc.querySelector('#msgBtn').onclick = ()=>{
+  const text = $('msgText').value.trim();
+  const m = $('msgMsg');
+  if(!text){ m.className = 'msg err'; m.textContent = 'Please write a message.'; return; }
+  db.ref('gamehub/messages').push({
+   text,
+   name: currentUser ? currentUser.name : 'Guest',
+   mobile: session || '',
+   createdAt: Date.now(),
+   read: false
+  }).then(()=>{
+   $('msgText').value = '';
+   m.className = 'msg ok'; m.textContent = 'Message sent.';
+  }).catch(e=>{ m.className = 'msg err'; m.textContent = 'Could not send: ' + e.message; });
+ };
+
+ // Support
+ const sc = el('div', 'card');
+ sc.style.setProperty('--c1', '#ff7e5f');
+ sc.style.setProperty('--c2', '#feb47b');
+ sc.innerHTML = '<div class="accent"></div><h3>Support</h3><p class="hint">Need help? Contact our support team.</p>';
+ const sup = sStr('supportUrl');
+ const sbtn = el('button', 'btn', 'Open Support');
+ if(sup){
+  sbtn.onclick = ()=> window.open(sup, '_blank');
+ }else{
+  sbtn.disabled = true;
+  sc.append(el('div', 'info-box', 'Support link has not been set by the admin yet.'));
+ }
+ sc.append(sbtn);
+ body.append(sc);
+
+ // History
+ const hc = el('div', 'card');
+ hc.style.setProperty('--c1', '#f12711');
+ hc.style.setProperty('--c2', '#f5af19');
+ hc.innerHTML = '<div class="accent"></div><h3>History</h3><p class="hint">Remove all games from your play history on this device.</p>';
+ const rb = el('button', 'btn', 'Remove History');
+ rb.onclick = ()=>{ store.set('gh_history', []); alert('History removed.'); };
+ hc.append(rb);
+ body.append(hc);
+}
+
+/* ================= UPLOAD (Developer) ================= */
+function buildUpload(body){
+ if(!currentUser){
+  body.append(el('div', 'empty', 'Please log in as a Developer to upload games.'));
+  return;
+ }
+ const card = el('div', 'card');
+ card.style.setProperty('--c1', '#0072ff');
+ card.style.setProperty('--c2', '#00c6ff');
+ card.innerHTML =
+  '<div class="accent"></div><h3>Upload a New Game</h3>' +
+  '<label>Game name *</label><input id="upName" placeholder="Game name">' +
+  '<label>Thumbnail *</label><div class="seg" id="upThumbSeg"><button type="button" data-k="link">Link</button><button type="button" data-k="image">Image</button></div>' +
+  '<div id="upThumbImgBox" class="hidden"><input id="upThumbFile" type="file" accept="image/*">' +
+  '<div style="margin-top:10px"><img id="upPreview" alt="" style="display:none;width:150px;height:105px;object-fit:contain;border-radius:14px;background:#eef2ff"></div></div>' +
+  '<div id="upThumbLinkBox" class="hidden"><label>Image link (https)</label><input id="upThumbUrl" type="url" placeholder="https://..."></div>' +
+  '<label>Category</label><select id="upCategory"><option>Puzzle</option><option>Action</option><option>Adventure</option><option>Arcade</option><option>Racing</option><option>Other</option></select>' +
+  '<label>Description (max 300 characters)</label><textarea id="upDesc" maxlength="300" style="min-height:80px" placeholder="Describe your game"></textarea><div class="hint" id="upDescCount">0 / 300</div>' +
+  '<label>Game HTML code *</label><div class="seg" id="upCodeSeg"><button type="button" data-k="code">Paste code</button><button type="button" data-k="file">Upload file</button></div>' +
+  '<div id="upCodeBox" class="hidden"><textarea id="upCode" spellcheck="false" placeholder="Paste HTML, CSS and JavaScript"></textarea></div>' +
+  '<div id="upFileBox" class="hidden"><input id="upCodeFile" type="file" accept=".html,.htm,text/html"></div>' +
+  '<button class="btn" id="upBtn">Upload Game</button><div class="msg" id="upMsg"></div><div id="upShare"></div>';
+ body.append(card);
+
+ let thumbData = null;
+ segBind('upThumbSeg', k => {
+  $('upThumbLinkBox').classList.toggle('hidden', k !== 'link');
+  $('upThumbImgBox').classList.toggle('hidden', k !== 'image');
+  if(k === 'link'){ thumbData = null; $('upThumbFile').value = ''; $('upPreview').style.display = 'none'; }
+  else { $('upThumbUrl').value = ''; }
+ });
+ $('upDesc').oninput = ()=>{ $('upDescCount').textContent = $('upDesc').value.length + ' / ' + DESC_MAX; };
+ segBind('upCodeSeg', k => {
+  $('upCodeBox').classList.toggle('hidden', k !== 'code');
+  $('upFileBox').classList.toggle('hidden', k !== 'file');
+ });
+ $('upThumbFile').onchange = async e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  if(f.size > MAX_FILE){ e.target.value = ''; return upMsg('Image must be 20 MB or smaller.', false); }
+  try{
+   thumbData = await compressImage(f);
+   $('upPreview').src = thumbData;
+   $('upPreview').style.display = 'block';
+   $('upThumbUrl').value = '';
+  }catch(err){
+   thumbData = null;
+   upMsg(err.message, false);
+  }
+ };
+ $('upCodeFile').onchange = async e=>{
+  const f = e.target.files[0];
+  if(f && f.size > MAX_FILE){ e.target.value = ''; return upMsg('File must be 20 MB or smaller.', false); }
+  if(f) $('upCode').value = await readFileText(f);
+ };
+
+ function upMsg(t, ok){ const m = $('upMsg'); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = t; }
+
+ $('upBtn').onclick = async ()=>{
+  const name = $('upName').value.trim();
+  const urlThumb = $('upThumbUrl').value.trim();
+  const code = $('upCode').value;
+  if(!name) return upMsg('Please enter a game name.', false);
+  if($('upDesc').value.length > DESC_MAX) return upMsg('Description must be 300 characters or less.', false);
+  let thumbnail = thumbData || '';
+  if(urlThumb){
+   if(!/^https:\/\//i.test(urlThumb)) return upMsg('Thumbnail URL must start with https://', false);
+   thumbnail = urlThumb;
+  }
+  if(!thumbnail) return upMsg('Upload a thumbnail image or enter an image URL.', false);
+  if(!code.trim()) return upMsg('Please add the game code.', false);
+  if(code.length > MAX_FILE) return upMsg('Game code must be 20 MB or smaller.', false);
+
+  $('upBtn').disabled = true;
+  try{
+   const ref = await db.ref('gamehub/games').push({
+    name,
+    thumbnail,
+    category: $('upCategory').value,
+    description: $('upDesc').value.trim(),
+    htmlCode: code,
+    status: 'published',
+    source: 'developer',
+    owner: currentUser.mobile,
+    ownerName: currentUser.name,
+    createdAt: Date.now(),
+    playCount: 0,
+    likes: 0,
+    trending: false
+   });
+   upMsg('Game uploaded! It will appear in the newest line of the app.', true);
+   showShare(ref.key);
+   ['upName','upThumbUrl','upDesc','upCode'].forEach(i => $(i).value = '');
+   $('upThumbFile').value = ''; $('upCodeFile').value = '';
+   $('upPreview').style.display = 'none';
+   thumbData = null;
+  }catch(e){
+   upMsg('Upload failed: ' + e.message, false);
+  }
+  $('upBtn').disabled = false;
+ };
+
+ function showShare(id){
+  const box = $('upShare');
+  box.replaceChildren();
+  const c = el('div', 'card');
+  c.style.marginTop = '14px';
+  c.append(el('h3', '', 'Your game link'));
+  const row = el('div', 'share-row');
+  const inp = el('input'); inp.readOnly = true; inp.value = gameLink(id);
+  const copy = el('button', 'btn sm', 'Copy');
+  copy.onclick = ()=> copyText(inp.value);
+  const open = el('button', 'btn sm ghost', 'Open');
+  open.onclick = ()=> openDetails(id);
+  row.append(inp, copy, open);
+  c.append(row);
+  c.append(el('p', 'hint', 'Anyone with this link can open and play the game.'));
+  box.append(c);
+ }
+}
+
+/* ================= EDIT / DELETE OWN GAME ================= */
+function buildEditGame(body, g){
+ const card = el('div', 'card');
+ card.style.setProperty('--c1', '#11998e');
+ card.style.setProperty('--c2', '#38ef7d');
+ card.innerHTML =
+  '<div class="accent"></div><h3>Edit Game</h3>' +
+  '<p class="hint">The game code cannot be changed. You can update the name, description and thumbnail.</p>' +
+  '<label>Game name *</label><input id="egName">' +
+  '<label>Thumbnail (change optional)</label><div class="seg" id="egThumbSeg"><button type="button" data-k="link">Link</button><button type="button" data-k="image">Image</button></div>' +
+  '<div id="egImgBox" class="hidden"><input id="egFile" type="file" accept="image/*"></div>' +
+  '<div id="egLinkBox" class="hidden"><label>Image link (https)</label><input id="egUrl" type="url" placeholder="https://..."></div>' +
+  '<label>Description (max 300 characters)</label><textarea id="egDesc" maxlength="300" style="min-height:90px"></textarea>' +
+  '<div class="hint" id="egCount"></div>' +
+  '<button class="btn" id="egBtn">Save Changes</button><div class="msg" id="egMsg"></div>';
+ body.append(card);
+
+ const egMsg = (t, ok)=>{ const m = $('egMsg'); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = t; };
+ const count = ()=>{ $('egCount').textContent = $('egDesc').value.length + ' / ' + DESC_MAX; };
+
+ $('egName').value = g.name || '';
+ $('egDesc').value = g.description || '';
+ count();
+ $('egDesc').oninput = count;
+
+ let mode = null, newThumb = null;
+ segBind('egThumbSeg', k => {
+  mode = k;
+  $('egLinkBox').classList.toggle('hidden', k !== 'link');
+  $('egImgBox').classList.toggle('hidden', k !== 'image');
+  newThumb = null;
+ });
+ $('egFile').onchange = async e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  if(f.size > MAX_FILE){ e.target.value = ''; return egMsg('Image must be 20 MB or smaller.', false); }
+  try{ newThumb = await compressImage(f); }
+  catch(err){ newThumb = null; egMsg(err.message, false); }
+ };
+
+ $('egBtn').onclick = async ()=>{
+  const name = $('egName').value.trim();
+  const desc = $('egDesc').value;
+  if(!name) return egMsg('Please enter a game name.', false);
+  if(desc.length > DESC_MAX) return egMsg('Description must be 300 characters or less.', false);
+
+  let thumbnail = g.thumbnail;
+  if(mode === 'link'){
+   const u = $('egUrl').value.trim();
+   if(!/^https:\/\//i.test(u)) return egMsg('Image link must start with https://', false);
+   thumbnail = u;
+  }else if(mode === 'image'){
+   if(!newThumb) return egMsg('Choose an image file first.', false);
+   thumbnail = newThumb;
+  }
+
+  $('egBtn').disabled = true;
+  try{
+   await db.ref('gamehub/games/' + g.id).update({ name, description: desc, thumbnail, updatedAt: Date.now() });
+   egMsg('Game updated.', true);
+  }catch(e){
+   egMsg('Update failed: ' + e.message, false);
+  }
+  $('egBtn').disabled = false;
+ };
+}
+
+function deleteMyGame(g){
+ if(!confirm('Delete "' + (g.name || 'this game') + '" permanently?')) return;
+ db.ref('gamehub/games/' + g.id).remove()
+  .then(()=>{ if(currentId === g.id) closeDetails(); })
+  .catch(e => alert('Delete failed: ' + e.message));
+}
+
+/* ================= MY GAMES ================= */
+function buildMyGames(body){
+ const card = el('div', 'card');
+ card.style.setProperty('--c1', '#11998e');
+ card.style.setProperty('--c2', '#38ef7d');
+ body.append(card);
+ const render = ()=>{
+  card.replaceChildren();
+  card.append(el('div', 'accent'));
+  const list = ownedGames().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+  if(!list.length){ card.append(el('div', 'empty', 'You have not uploaded any games yet.')); return; }
+  list.forEach(g => {
+   const it = el('div', 'item');
+   const img = el('img'); img.src = g.thumbnail || '';
+   const t = el('div', 't', g.name || 'Game');
+   t.append(el('small', '', (Number(g.playCount) || 0) + ' views • ' + (Number(g.likes) || 0) + ' likes'));
+   const acts = el('div', 'cell-actions');
+   const lnk = el('button', 'btn sm ghost', 'Link');
+   lnk.onclick = ()=> copyText(gameLink(g.id));
+   const edt = el('button', 'btn sm', 'Edit');
+   edt.onclick = ()=> openSub('Edit Game', ['#11998e', '#38ef7d'], b => buildEditGame(b, g));
+   const del = el('button', 'btn sm', 'Delete');
+   del.style.background = 'linear-gradient(135deg,#e0304e,#ff6b81)';
+   del.onclick = ()=> deleteMyGame(g);
+   acts.append(lnk, edt, del);
+   it.append(img, t, acts);
+   card.append(it);
+  });
+ };
+ render();
+ return render;
+}
+
+/* ================= MONETIZATION ================= */
+let mPeriod = 'week';
+
+function buildMonetization(body){
+ const crit = el('div', 'card'); crit.id = 'mCriteria';
+ crit.style.setProperty('--c1', '#8e2de2');
+ crit.style.setProperty('--c2', '#4a00e0');
+ const earn = el('div'); earn.id = 'mEarn';
+ body.append(crit, earn);
+ Promise.all(ownedGames().map(g =>
+  db.ref('gamehub/views/' + g.id).once('value')
+   .then(s => { viewLogs[g.id] = s.val() || {}; })
+   .catch(()=>{})
+ )).then(updateMonetization);
+ updateMonetization();
+ return updateMonetization;
+}
+
+function progressBlock(parent, label, cur, need, unit){
+ const pct = need > 0 ? Math.min(100, cur / need * 100) : 0;
+ const row = el('div', 'prog-label');
+ row.append(el('span', '', label), el('span', '', cur + ' / ' + need + ' ' + unit));
+ const bar = el('div', 'progress');
+ const fill = el('i'); fill.style.width = pct + '%';
+ bar.append(fill);
+ parent.append(row, bar);
+}
+
+function updateMonetization(){
+ const crit = $('mCriteria'), earn = $('mEarn');
+ if(!crit) return;
+ const owned = ownedGames();
+ const views = sumPlays(owned);
+ crit.replaceChildren();
+ crit.append(el('div', 'accent'), el('h3', '', 'Monetization requirements'));
+
+ if(!monetizationReady()){
+  crit.append(el('div', 'info-box', 'The admin has not set the monetization rules yet.'));
+  earn.replaceChildren();
+  return;
+ }
+
+ const minGames = sNum('minGames'), minViewers = sNum('minViewers');
+ const gamesOk = owned.length >= minGames;
+ const viewsOk = views >= minViewers;
+ progressBlock(crit, 'Games uploaded', owned.length, minGames, 'games');
+ progressBlock(crit, 'Total players', views, minViewers, 'players');
+ crit.append(el('p', 'hint', gamesOk && viewsOk
+  ? 'Requirements met. Your earnings are shown below.'
+  : 'Earnings unlock when both requirements are met.'));
+
+ earn.replaceChildren();
+ if(!(gamesOk && viewsOk)) return;
+
+ const dates = mPeriod === 'daily' ? [dateKey(new Date())]
+  : mPeriod === 'week' ? lastDates(7) : lastDates(30);
+ const perGame = owned.map(g => ({ g, v: viewsOn(g.id, dates) }));
+ const periodViews = perGame.reduce((s, x) => s + x.v, 0);
+
+ const stats = el('div', 'card');
+ stats.style.setProperty('--c1', '#f12711');
+ stats.style.setProperty('--c2', '#f5af19');
+ stats.append(el('div', 'accent'), el('h3', '', 'Earnings overview'));
+ const grid = el('div', 'stat-grid');
+ [
+  ['CPM (per 1,000 impressions)', money(sNum('cpm'))],
+  ['Total impressions', String(views)],
+  ['Impressions in period', String(periodViews)],
+  ['Earnings in period', money(earningsOf(periodViews))]
+ ].forEach(([k, v]) => {
+  const s = el('div', 'stat');
+  s.append(el('small', '', k), el('b', '', v));
+  grid.append(s);
+ });
+ stats.append(grid);
+ stats.append(el('p', 'hint', 'Each 1,000 impressions adds the CPM amount to your balance. Total earned: ' + money(earningsOf(views))));
+ earn.append(stats);
+
+ const tabs = el('div', 'seg');
+ [['daily', 'Daily'], ['week', '7 Days'], ['month', '1 Month']].forEach(([k, label]) => {
+  const b = el('button', mPeriod === k ? 'active' : '', label);
+  b.onclick = ()=>{ mPeriod = k; updateMonetization(); };
+  tabs.append(b);
+ });
+ earn.append(tabs);
+
+ const chartCard = el('div', 'card');
+ chartCard.style.marginTop = '14px';
+ chartCard.style.setProperty('--c1', '#8e2de2');
+ chartCard.style.setProperty('--c2', '#4a00e0');
+ chartCard.append(el('div', 'accent'), el('h3', '',
+  mPeriod === 'daily' ? "Today's views by game" : mPeriod === 'week' ? 'Views, last 7 days' : 'Views, last 30 days'));
+ let items;
+ if(mPeriod === 'daily'){
+  items = perGame.slice().sort((a, b) => b.v - a.v).slice(0, 12)
+   .map(x => ({ label: x.g.name.slice(0, 6), value: x.v }));
+ }else{
+  items = dates.map(d => ({
+   label: String(Number(d.slice(8))),
+   value: owned.reduce((s, g) => s + viewsOn(g.id, [d]), 0)
+  }));
+ }
+ drawChart(chartCard, items);
+ earn.append(chartCard);
+
+ const listCard = el('div', 'card');
+ listCard.style.setProperty('--c1', '#11998e');
+ listCard.style.setProperty('--c2', '#38ef7d');
+ listCard.append(el('div', 'accent'), el('h3', '', 'Views and earnings by game'));
+ perGame.sort((a, b) => b.v - a.v).forEach(x => {
+  const it = el('div', 'item');
+  const img = el('img'); img.src = x.g.thumbnail || '';
+  const t = el('div', 't', x.g.name || 'Game');
+  t.append(el('small', '', 'Total views: ' + (Number(x.g.playCount) || 0)));
+  const v = el('div', 'v', x.v + ' views');
+  v.append(el('small', '', money(earningsOf(x.v))));
+  it.append(img, t, v);
+  listCard.append(it);
+ });
+ if(!owned.length) listCard.append(el('div', 'empty', 'No games yet.'));
+ earn.append(listCard);
+}
+
+function drawChart(parent, items){
+ const max = Math.max(1, ...items.map(i => i.value));
+ const wrap = el('div', 'chart');
+ items.forEach(it => {
+  const col = el('div', 'col');
+  const val = el('div', 'val', String(it.value));
+  const bar = el('div', 'bar');
+  bar.style.height = Math.max(3, it.value / max * 120) + 'px';
+  col.append(val, bar, el('div', 'lbl', it.label));
+  wrap.append(col);
+ });
+ parent.append(wrap);
+}
+
+/* ================= BALANCE & WITHDRAW ================= */
+let wMethod = 'bKash';
+
+function buildBalance(body){
+ const summary = el('div'); summary.id = 'bSummary';
+ const form = el('div', 'card');
+ form.style.setProperty('--c1', '#f12711');
+ form.style.setProperty('--c2', '#f5af19');
+ form.innerHTML =
+  '<div class="accent"></div><h3>Withdraw</h3>' +
+  '<label>Payment method</label><div class="seg" id="wSeg"><button data-m="bKash">bKash</button><button data-m="Nagad">Nagad</button></div>' +
+  '<label>bKash / Nagad number</label><input id="wNumber" inputmode="numeric" placeholder="01XXXXXXXXX">' +
+  '<label>Amount (USD)</label><input id="wAmount" type="number" step="0.01" min="0" placeholder="0.00">' +
+  '<p class="hint" id="wPreview"></p>' +
+  '<button class="btn" id="wBtn">Confirm Withdrawal</button><div class="msg" id="wMsg"></div>';
+ const hist = el('div', 'card'); hist.id = 'bList';
+ hist.style.setProperty('--c1', '#0072ff');
+ hist.style.setProperty('--c2', '#00c6ff');
+ body.append(summary, form, hist);
+
+ const paintSeg = ()=> form.querySelectorAll('#wSeg button').forEach(b => b.classList.toggle('active', b.dataset.m === wMethod));
+ form.querySelectorAll('#wSeg button').forEach(b => {
+  b.onclick = ()=>{ wMethod = b.dataset.m; paintSeg(); };
+ });
+ paintSeg();
+ $('wAmount').oninput = updatePreview;
+ $('wBtn').onclick = submitWithdraw;
+
+ updateBalance();
+ return updateBalance;
+}
+
+function updatePreview(){
+ const amt = Number($('wAmount').value) || 0;
+ const rate = sNum('usdRate');
+ if(rate === null){ $('wPreview').textContent = 'Exchange rate has not been set by the admin.'; return; }
+ $('wPreview').textContent = amt > 0 ? '≈ ' + bdt(amt * rate) + ' (1 USD = ' + bdt(rate) + ')' : '1 USD = ' + bdt(rate);
+}
+
+function updateBalance(){
+ const sum = $('bSummary');
+ if(!sum) return;
+ const earnedAll = earningsOf(sumPlays(ownedGames()));
+ const withdrawn = myWithdrawn();
+ const available = availableBalance();
+ const rate = sNum('usdRate');
+ const minW = sNum('minWithdraw');
+
+ sum.replaceChildren();
+ const c = el('div', 'card');
+ c.style.setProperty('--c1', '#f12711');
+ c.style.setProperty('--c2', '#f5af19');
+ c.append(el('div', 'accent'), el('h3', '', 'Your balance'));
+ const grid = el('div', 'stat-grid');
+ [
+  ['Available', money(available) + (rate !== null ? ' (' + bdt(available * rate) + ')' : '')],
+  ['Total earned', money(earnedAll)],
+  ['Withdrawn', money(withdrawn)],
+  ['Minimum withdrawal', minW !== null ? money(minW) : 'Not set']
+ ].forEach(([k, v]) => {
+  const s = el('div', 'stat');
+  s.append(el('small', '', k), el('b', '', v));
+  grid.append(s);
+ });
+ c.append(grid);
+ if(rate === null) c.append(el('div', 'info-box', 'Exchange rate not set by the admin yet.'));
+ if(minW === null) c.append(el('div', 'info-box', 'Minimum withdrawal not set by the admin yet.'));
+ sum.append(c);
+ updatePreview();
+
+ const list = $('bList');
+ list.replaceChildren();
+ list.append(el('div', 'accent'), el('h3', '', 'Withdrawal history'));
+ const mine = withdrawals.filter(w => w.user === session).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+ if(!mine.length){ list.append(el('div', 'empty', 'No withdrawals yet.')); return; }
+ const statusText = { pending: 'Pending', paid: 'Paid', rejected: 'Rejected' };
+ mine.forEach(w => {
+  const it = el('div', 'item');
+  const t = el('div', 't', w.method + ' • ' + w.number);
+  t.append(el('small', '', money(w.usd) + ' (' + bdt(w.bdt) + ')'));
+  const s = el('span', 'pill ' + (w.status || 'pending'), statusText[w.status] || 'Pending');
+  it.append(t, s);
+  list.append(it);
+ });
+}
+
+function submitWithdraw(){
+ const msg = (t, ok)=>{ $('wMsg').className = 'msg ' + (ok ? 'ok' : 'err'); $('wMsg').textContent = t; };
+ if(!currentUser) return msg('Please log in to withdraw.');
+ const rate = sNum('usdRate');
+ const minW = sNum('minWithdraw');
+ if(rate === null || minW === null) return msg('Withdrawals are not enabled yet.');
+ const number = $('wNumber').value.trim();
+ const amt = round2(Number($('wAmount').value));
+ if(!isMobile(number)) return msg('Enter a valid bKash/Nagad number.');
+ if(!(amt > 0)) return msg('Enter an amount.');
+ if(amt < minW) return msg('Minimum withdrawal is ' + money(minW) + '.');
+ if(amt > availableBalance()) return msg('Insufficient balance.');
+
+ db.ref('gamehub/withdrawals').push({
+  user: session,
+  userName: currentUser.name,
+  method: wMethod,
+  number,
+  usd: amt,
+  bdt: Math.round(amt * rate),
+  status: 'pending',
+  createdAt: Date.now()
+ }).then(()=>{
+  msg('Withdrawal request sent. It will be paid after approval.', true);
+  $('wAmount').value = '';
+  updatePreview();
+ }).catch(e => msg('Request failed: ' + e.message));
+}
+
+/* ================= ROW LOOP ================= */
+function tickRows(){
+ document.querySelectorAll('.row[data-loop="1"]').forEach(row => {
+  const st = row._st || (row._st = { pos: row.scrollLeft, paused: false, resumeAt: 0 });
+  if(st.paused && Date.now() < st.resumeAt){ st.pos = row.scrollLeft; return; }
+  st.paused = false;
+  const half = row.scrollWidth / 2;
+  if(half <= 0) return;
+  st.pos += 0.4;
+  if(st.pos >= half) st.pos -= half;
+  row.scrollLeft = st.pos;
+ });
+ requestAnimationFrame(tickRows);
+}
+requestAnimationFrame(tickRows);
+
+/* ================= ROUTING (direct game link) ================= */
+(function initRoute(){
+ const m = location.pathname.match(/\/game\/([^\/]+)/) || location.hash.match(/\/game\/([^\/?#]+)/);
+ if(m) pendingId = decodeURIComponent(m[1]);
+})();
+
+renderProfile();
+</script>
+<script src="offline.js"></script>
+</body>
+</html>
